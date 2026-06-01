@@ -1,0 +1,58 @@
+
+//安装依赖项
+sudo apt update
+sudo apt install -y build-essential cmake libc-ares-dev uuid-dev libssl-dev libwebsockets-dev python3-docutils
+sudo apt install libcjson-dev
+
+//下载编译mosquitto
+cd ~
+wget https://mosquitto.org/files/source/mosquitto-2.0.9.tar.gz
+tar -xzf mosquitto-2.0.9.tar.gz
+cd mosquitto-2.0.9
+vim config.mk 修改如下三个配置
+WITH_DOCS:=no         # 禁用文档生成（可选）
+WITH_DLT:=no          # 禁用 DLT 日志（关键！解决/tmp/dlt错误）
+WITH_WEBSOCKETS:=yes  # 启用 WebSocket 支持（可选）
+
+//编译
+make
+sudo make install
+
+//创建 Mosquitto 用户和组
+sudo adduser --system --disabled-password --disabled-login mosquitto
+
+//创建配置目录和日志目录
+sudo mkdir -p /etc/mosquitto /etc/mosquitto/conf.d /var/log/mosquitto
+sudo chown -R mosquitto:mosquitto /var/log/mosquitto
+
+//配置 Mosquitto 服务
+sudo vim /lib/systemd/system/mosquitto.service #添加如下内容：
+[Unit]
+Description=Mosquitto MQTT Broker
+After=network.target
+
+[Service]
+Type=simple
+User=mosquitto
+Group=mosquitto
+ExecStart=/usr/local/sbin/mosquitto -c /etc/mosquitto/mosquitto.conf
+ExecReload=/bin/kill -HUP $MAINPID
+Restart=on-failure
+
+[Install]
+WantedBy=multi-user.target
+
+
+//配置ssl
+拷贝 mosquitto.conf到 /etc/mosquitto/
+拷贝 ca.crt server.crt server.key 到 /etc/mosquitto/certs/
+
+//重载 systemd 并启动服务
+sudo systemctl daemon-reload
+sudo systemctl start mosquitto
+sudo systemctl enable mosquitto  # 设置开机自启
+
+//验证安装
+sudo systemctl status mosquitto
+
+
